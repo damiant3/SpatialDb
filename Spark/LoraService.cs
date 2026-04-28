@@ -1,8 +1,10 @@
+using Common.Core.Collections;
+using Spark.Services;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
-///////////////////////////////////////////////
+using System.Security.Cryptography;
+////////////////
 namespace Spark;
 
 /// <summary>
@@ -13,18 +15,28 @@ namespace Spark;
 sealed class LoraService
 {
     readonly ImageGenerator m_generator;
+    readonly CivitAiClient m_civitAi;
     readonly string m_triggersPath;
-    Dictionary<string, string> m_triggers = [];
+    Map<string, string> m_triggers = [];
     string m_currentTriggerWords = "";
+    string m_selectedLora = "Loading…";
 
-    public ObservableCollection<string> AvailableLoras { get; } = ["(none)"];
-    public string SelectedLora { get; set; } = "(none)";
+    public ObservableCollection<string> AvailableLoras { get; } = ["Loading…"];
+
+    public string SelectedLora
+    {
+        get => m_selectedLora;
+        set => m_selectedLora = value ?? "(none)";
+    }
+
     public double LoraWeight { get; set; } = 0.8;
 
     /// <summary>
-    /// Trigger words for the currently selected LoRA.
-    /// Updates automatically when SelectedLora changes.
+    /// Raised after the LoRA list has been repopulated so panels can restore
+    /// their independent selections.
     /// </summary>
+    public event Action? LorasReloaded;
+
     public string CurrentTriggerWords
     {
         get => m_currentTriggerWords;
@@ -43,31 +55,21 @@ sealed class LoraService
         }
     }
 
-    public LoraService(ImageGenerator generator)
+    public LoraService(ImageGenerator generator, CivitAiClient civitAi)
     {
         m_generator = generator;
+        m_civitAi = civitAi;
         m_triggersPath = Path.Combine(AppContext.BaseDirectory, "lora_triggers.json");
         LoadTriggers();
     }
 
     public ImageGenerator Generator => m_generator;
 
-    /// <summary>
-    /// Looks up trigger words for the currently selected LoRA.
-    /// Call this after changing SelectedLora.
-    /// </summary>
     public void RefreshTriggerWords()
     {
-        if (SelectedLora == "(none)" || string.IsNullOrWhiteSpace(SelectedLora))
-            m_currentTriggerWords = "";
-        else
-            if(!m_triggers.TryGetValue(SelectedLora, out m_currentTriggerWords!))
-                m_currentTriggerWords ??= "";
+        m_currentTriggerWords = m_triggers[SelectedLora] ?? "";
     }
 
-    /// <summary>
-    /// Records trigger words for a LoRA (e.g. from CivitAI browser results).
-    /// </summary>
     public void SetTriggerWords(string loraName, string triggerWords)
     {
         if (string.IsNullOrWhiteSpace(loraName)) return;
@@ -78,12 +80,9 @@ sealed class LoraService
         SaveTriggers();
     }
 
-    /// <summary>
-    /// Gets stored trigger words for a LoRA by name.
-    /// </summary>
     public string GetTriggerWords(string loraName)
     {
-        return m_triggers.TryGetValue(loraName, out string? tw) ? tw : "";
+        return m_triggers[loraName] ?? "";
     }
 
     public void LoadLoras(Action<string> log)
@@ -91,16 +90,25 @@ sealed class LoraService
         Task.Run(async () =>
         {
             List<LoraInfo> loras = await m_generator.GetAvailableLoras(forceRefresh: true);
+
+            // Fetch missing trigger words from CivitAI for any lora that has a hash
+            int fetched = await FetchMissingTriggerWordsAsync(loras, log);
+
             Dispatch(() =>
             {
+                string previousSelection = SelectedLora;
                 AvailableLoras.Clear();
                 AvailableLoras.Add("(none)");
                 foreach (LoraInfo lora in loras)
                     AvailableLoras.Add(lora.Name);
-                if (!AvailableLoras.Contains(SelectedLora))
-                    SelectedLora = "(none)";
+
+                SelectedLora = AvailableLoras.Contains(previousSelection)
+                    ? previousSelection : "(none)";
                 RefreshTriggerWords();
-                log($"Found {loras.Count} LoRAs");
+                LorasReloaded?.Invoke();
+
+                string extra = fetched > 0 ? $", fetched {fetched} trigger words from CivitAI" : "";
+                log($"Found {loras.Count} LoRAs{extra}");
             });
         });
     }
@@ -129,22 +137,50 @@ sealed class LoraService
         return $"<lora:{SelectedLora}:{LoraWeight:F1}>";
     }
 
-    /// <summary>
-    /// Opens the LoRA browser dialog. Returns trigger words if a LoRA was installed, null otherwise.
-    /// </summary>
     public (string? loraName, string? triggerWords) BrowseAndInstall(Action<string> log)
     {
-        LoraBrowserDialog dialog = new(m_generator, this, log);
+        LoraBrowserDialog dialog = new(m_generator, this, m_civitAi, log);
         dialog.ShowDialog();
-
-        // Persist trigger words from browser results
         if (dialog.InstalledLoraName is not null && dialog.InstalledTriggerWords is { Length: > 0 })
             SetTriggerWords(dialog.InstalledLoraName, dialog.InstalledTriggerWords);
-
         return (dialog.InstalledLoraName, dialog.InstalledTriggerWords);
     }
 
-    // ── Trigger words persistence ───────────────────────────────
+    async Task<int> FetchMissingTriggerWordsAsync(List<LoraInfo> loras, Action<string> log)
+    {
+        int fetched = 0;
+        foreach (LoraInfo lora in loras)
+        {
+            if (lora.Path.Length == 0 || !File.Exists(lora.Path)) continue;
+            string existing = m_triggers[lora.Name] ?? "";
+            if (existing.Length > 0) continue;
+
+            string hash = await ComputeFileHashAsync(lora.Path);
+            if (hash.Length == 0) continue;
+
+            string words = await m_civitAi.GetTriggerWordsByHashAsync(hash);
+            if (words.Length == 0) continue;
+
+            m_triggers[lora.Name] = words;
+            fetched++;
+            Dispatch(() => log($"  ↳ {lora.Name}: {words}"));
+        }
+
+        if (fetched > 0) SaveTriggers();
+        return fetched;
+    }
+
+    static async Task<string> ComputeFileHashAsync(string filePath)
+    {
+        try
+        {
+            using SHA256 sha = SHA256.Create();
+            using FileStream stream = File.OpenRead(filePath);
+            byte[] hashBytes = await Task.Run(() => sha.ComputeHash(stream));
+            return Convert.ToHexString(hashBytes);
+        }
+        catch { return ""; }
+    }
 
     void LoadTriggers()
     {
@@ -152,7 +188,7 @@ sealed class LoraService
         try
         {
             string json = File.ReadAllText(m_triggersPath);
-            m_triggers = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
+            m_triggers = JsonSerializer.Deserialize<Map<string, string>>(json) ?? [];
         }
         catch { m_triggers = []; }
     }

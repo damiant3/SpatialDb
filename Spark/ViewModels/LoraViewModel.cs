@@ -14,6 +14,8 @@ sealed class LoraViewModel : ObservableObject
     readonly LoraService m_loraService;
     readonly LogViewModel m_log;
     string m_loraUrl = "";
+    bool m_isLoaded;
+    ObservableCollection<TriggerWordItem> m_triggerWordItems = new ObservableCollection<TriggerWordItem>();
 
     public LoraViewModel(LoraService loraService, LogViewModel log)
     {
@@ -24,9 +26,17 @@ sealed class LoraViewModel : ObservableObject
         BrowseLoraSiteCommand = new RelayCommand(_ => BrowseLoras());
         DownloadLoraCommand = new RelayCommand(_ => m_loraService.DownloadLora(m_loraUrl, m_log.Log), _ => m_loraUrl.Length > 0);
         InjectTriggerWordsCommand = new RelayCommand(_ => InjectTriggerWords(), _ => HasLoraTriggerWords);
+
+        m_loraService.LorasReloaded += OnLorasReloaded;
     }
 
     public ObservableCollection<string> AvailableLoras => m_loraService.AvailableLoras;
+
+    public bool IsLoaded
+    {
+        get => m_isLoaded;
+        private set => SetField(ref m_isLoaded, value);
+    }
 
     public string SelectedLora
     {
@@ -35,6 +45,7 @@ sealed class LoraViewModel : ObservableObject
         {
             m_loraService.SelectedLora = value;
             m_loraService.RefreshTriggerWords();
+            RebuildTriggerWordItems();
             OnPropertyChanged();
             OnPropertyChanged(nameof(LoraTriggerWords));
             OnPropertyChanged(nameof(HasLoraTriggerWords));
@@ -56,6 +67,12 @@ sealed class LoraViewModel : ObservableObject
     }
     public bool HasLoraTriggerWords => LoraTriggerWords.Length > 0;
 
+    public ObservableCollection<TriggerWordItem> TriggerWordItems
+    {
+        get => m_triggerWordItems;
+        private set => SetField(ref m_triggerWordItems, value);
+    }
+
     public ICommand RefreshLorasCommand { get; }
     public ICommand BrowseLoraSiteCommand { get; }
     public ICommand DownloadLoraCommand { get; }
@@ -67,6 +84,15 @@ sealed class LoraViewModel : ObservableObject
     public string? BuildLoraTag() => m_loraService.BuildLoraTag();
 
     public void LoadLoras() => m_loraService.LoadLoras(m_log.Log);
+
+    void OnLorasReloaded()
+    {
+        IsLoaded = true;
+        RebuildTriggerWordItems();
+        OnPropertyChanged(nameof(SelectedLora));
+        OnPropertyChanged(nameof(LoraTriggerWords));
+        OnPropertyChanged(nameof(HasLoraTriggerWords));
+    }
 
     void BrowseLoras()
     {
@@ -84,9 +110,14 @@ sealed class LoraViewModel : ObservableObject
 
     void InjectTriggerWords()
     {
-        string tw = LoraTriggerWords;
+        string tw = TriggerWordHelper.BuildEnabledText(m_triggerWordItems);
         if (tw.Length == 0) return;
         TriggerWordsInjected?.Invoke(tw);
         m_log.Log($"LoRA trigger words injected: {tw}");
+    }
+
+    void RebuildTriggerWordItems()
+    {
+        TriggerWordItems = TriggerWordHelper.Parse(LoraTriggerWords);
     }
 }

@@ -111,8 +111,14 @@
                             Style="{StaticResource ToolbarBtn}" Margin="0,0,4,0" ToolTip="Edit story/universe files" />
                     <Button Content="📂 Switch Project" Command="{Binding SwitchProjectCommand}"
                             Style="{StaticResource ToolbarBtn}" Margin="0,0,4,0" ToolTip="Open a different project" />
+
+                    <TextBlock Text="Theme:" FontSize="9" Margin="8,0,4,0" />
+                    <ComboBox ItemsSource="{Binding AvailableThemes}"
+                              SelectedItem="{Binding SelectedTheme}"
+                              Width="70" FontSize="9" VerticalAlignment="Center" />
+
                     <Button Content="⚙ Options" Command="{Binding OptionsCommand}"
-                            Style="{StaticResource ToolbarBtn}" ToolTip="Application options" />
+                            Style="{StaticResource ToolbarBtn}" Margin="4,0,0,0" ToolTip="Application options" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -143,6 +149,14 @@
         </TabControl>
     </Grid>
 </Window>
+
+
+
+
+
+
+
+
 
 
 

@@ -388,6 +388,8 @@ FodyWeavers.xsd
 /Spark/Concept/catalog.json
 /Spark/Concept/preferences.json
 /Spark/Concept/1344x768_s25_cfg7.5_DPMpp2M-SDE_karras_seed-1
+/Spark/Concept/
+*.cs.new
 /Spark/Music/track_003_tense_stealth_music__minimal_and.wav
 /Spark/Music/track_004_tense_stealth_music__minimal_and.wav
 /Spark/Music/track_005_noir_detective_jazz__smoky_saxophone.wav

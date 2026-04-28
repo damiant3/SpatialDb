@@ -16,6 +16,7 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     readonly LogViewModel m_log;
     readonly GenerationSettingsViewModel m_settings;
     readonly LoraViewModel m_lora;
+    readonly DetailLoraViewModel m_detailLora;
     readonly DetailViewModel m_detail;
     readonly GalleryViewModel m_gallery;
     readonly StatusViewModel m_status;
@@ -37,6 +38,7 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public LogViewModel Log => m_log;
     public GenerationSettingsViewModel Settings => m_settings;
     public LoraViewModel Lora => m_lora;
+    public DetailLoraViewModel DetailLora => m_detailLora;
     public DetailViewModel Detail => m_detail;
     public GalleryViewModel Gallery => m_gallery;
     public StatusViewModel Status => m_status;
@@ -47,6 +49,19 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     // ── Properties that remain on the root VM ───────────────────
 
     public string ProjectName => m_project?.Name ?? "";
+
+    public string[] AvailableThemes => ThemeManager.AvailableThemes;
+
+    public string SelectedTheme
+    {
+        get => ThemeManager.CurrentTheme;
+        set
+        {
+            if (value == ThemeManager.CurrentTheme) return;
+            ThemeManager.Apply(value);
+            OnPropertyChanged();
+        }
+    }
 
     // ── Commands ────────────────────────────────────────────────
 
@@ -67,6 +82,7 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         LogViewModel log,
         GenerationSettingsViewModel settings,
         LoraViewModel lora,
+        DetailLoraViewModel detailLora,
         DetailViewModel detail,
         GalleryViewModel gallery,
         StatusViewModel status,
@@ -81,6 +97,7 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         m_log = log;
         m_settings = settings;
         m_lora = lora;
+        m_detailLora = detailLora;
         m_detail = detail;
         m_gallery = gallery;
         m_status = status;
@@ -97,6 +114,7 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         // Wire LoRA trigger word injection into detail's prompt augment
         m_lora.TriggerWordsInjected += tw => m_detail.InjectTriggerWords(tw);
+        m_detailLora.TriggerWordsInjected += tw => m_detail.InjectTriggerWords(tw);
 
         // Wire detail image seen marking
         m_detail.ImageSeen += MarkSeen;
@@ -163,6 +181,15 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         m_lora.LoadLoras();
         m_musicPresenter.LoadProject(m_project.ProjectDir);
         m_sfxPresenter.LoadProject(m_project.ProjectDir);
+
+        // Detect model family for resolution recommendations
+        m_serviceManager.StableDiffusion.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(ServiceStatus.Models)) return;
+            string? checkpoint = m_serviceManager.StableDiffusion.Models.FirstOrDefault();
+            if (checkpoint is { Length: > 0 })
+                Dispatch(() => m_settings.ApplyModelInfo(checkpoint));
+        };
 
         // Start background service health monitoring
         _ = m_serviceManager.StartAsync();
@@ -334,7 +361,7 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         settings = settings with { Seed = -1 };
 
         string preset = m_settings.RefinePreset;
-        string? loraTag = m_lora.BuildLoraTag();
+        string? loraTag = m_detailLora.BuildLoraTag() ?? m_lora.BuildLoraTag();
         string augment = dir.PromptAdd + (m_detail.PromptAugment.Length > 0 ? ", " + m_detail.PromptAugment : "");
         int promptNum = prompt.Number;
         string contextPrefix = BuildContextForPrompt(prompt.FullText);
@@ -377,7 +404,7 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (samplerHint.Length > 0) settings = settings with { Sampler = samplerHint };
 
         string preset = m_settings.RefinePreset;
-        string? loraTag = m_lora.BuildLoraTag();
+        string? loraTag = m_detailLora.BuildLoraTag() ?? m_lora.BuildLoraTag();
         string augment = creativeAugment + (m_detail.PromptAugment.Length > 0 ? ", " + m_detail.PromptAugment : "");
         int promptNum = prompt.Number;
         string contextPrefix = BuildContextForPrompt(prompt.FullText);
@@ -415,7 +442,7 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             : m_settings.ToSettings() with { Seed = -1 };
 
         string preset = m_settings.RefinePreset;
-        string? loraTag = m_lora.BuildLoraTag();
+        string? loraTag = m_detailLora.BuildLoraTag() ?? m_lora.BuildLoraTag();
         string augment = m_settings.CreativeMode
             ? CreativeEngine.PickOne() + (m_detail.PromptAugment.Length > 0 ? ", " + m_detail.PromptAugment : "")
             : m_detail.PromptAugment;
@@ -550,7 +577,10 @@ sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         bool injectContext = m_settings.InjectStoryContext;
         string outputDir = m_project.ResolvedOutputDir;
 
-        foreach (ArtPrompt prompt in m_prompts)
+        List<ArtPrompt> shuffled = [.. m_prompts];
+        Random.Shared.Shuffle(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(shuffled));
+
+        foreach (ArtPrompt prompt in shuffled)
         {
             string? loraTag = prompt.LoraTag ?? globalLoraTag;
             string contextPrefix = injectContext ? BuildContextForPrompt(prompt.FullText) : "";

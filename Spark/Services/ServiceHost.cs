@@ -58,10 +58,10 @@ sealed class ServiceHost : IDisposable
         lock (m_sync)
         {
             Type key = typeof(T);
-            if (m_services.TryGetValue(key, out object? svc))
-                return (T)svc;
+            if (m_services.TryGetValue(key, out object? svc) && svc is T typed)
+                return typed;
 
-            if (m_factories.TryGetValue(key, out Func<object>? factory))
+            if (m_factories.TryGetValue(key, out Func<object>? factory) && factory is not null)
             {
                 T instance = (T)factory();
                 m_services[key] = instance;
@@ -74,11 +74,11 @@ sealed class ServiceHost : IDisposable
             if (assignable is not null)
             {
                 object obj = m_factories[assignable]();
-                if (obj is T typed)
+                if (obj is T assignableTyped)
                 {
-                    m_services[key] = typed;
+                    m_services[key] = assignableTyped;
                     m_factories.Remove(assignable);
-                    return typed;
+                    return assignableTyped;
                 }
             }
         }
@@ -117,8 +117,8 @@ sealed class ServiceHost : IDisposable
     {
         lock (m_sync)
         {
-            if (m_services.TryGetValue(t, out object? svc)) return svc;
-            if (m_factories.TryGetValue(t, out Func<object>? factory))
+            if (m_services.TryGetValue(t, out object? svc) && svc is not null) return svc;
+            if (m_factories.TryGetValue(t, out Func<object>? factory) && factory is not null)
             {
                 object instance = factory();
                 m_services[t] = instance;

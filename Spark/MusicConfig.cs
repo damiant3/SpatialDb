@@ -53,7 +53,7 @@ static class MusicConfig
     public static string[] AllInstruments => [.. Data.Instruments.Values.SelectMany(v => v)];
 
     public static string[] InstrumentsIn(string family)
-        => Data.Instruments.TryGetValue(family, out string[]? list) ? list : [];
+        => Data.Instruments.TryGetValue(family, out string[]? list) ? list ?? [] : [];
 
     public static string[] Composers => Data.Composers;
     public static string[] Artists => Data.Artists;

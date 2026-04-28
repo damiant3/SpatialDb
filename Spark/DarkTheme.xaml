@@ -107,6 +107,31 @@
         <Setter Property="Cursor"          Value="Hand" />
     </Style>
 
+    <!-- ════════════════════════════════════════ -->
+    <!--  BUTTON TEMPLATE (reusable for colored   -->
+    <!--  buttons that must keep their colors)     -->
+    <!-- ════════════════════════════════════════ -->
+
+    <ControlTemplate x:Key="ColoredBtnTemplate" TargetType="Button">
+        <Border x:Name="Bd"
+                Background="{TemplateBinding Background}"
+                CornerRadius="2"
+                Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.7" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
     <Style x:Key="AccentBtn" TargetType="Button">
         <Setter Property="Background"      Value="{StaticResource AccentBrush}" />
         <Setter Property="Foreground"      Value="White" />
@@ -115,6 +140,7 @@
         <Setter Property="FontSize"        Value="12" />
         <Setter Property="FontWeight"      Value="Bold" />
         <Setter Property="Cursor"          Value="Hand" />
+        <Setter Property="Template"        Value="{StaticResource ColoredBtnTemplate}" />
     </Style>
 
     <Style x:Key="StarBtn" TargetType="Button">
@@ -155,6 +181,7 @@
         <Setter Property="FontSize"        Value="11" />
         <Setter Property="FontWeight"      Value="Bold" />
         <Setter Property="Cursor"          Value="Hand" />
+        <Setter Property="Template"        Value="{StaticResource ColoredBtnTemplate}" />
     </Style>
 
     <Style x:Key="StopButton" TargetType="Button">
@@ -165,6 +192,7 @@
         <Setter Property="FontSize"        Value="11" />
         <Setter Property="FontWeight"      Value="Bold" />
         <Setter Property="Cursor"          Value="Hand" />
+        <Setter Property="Template"        Value="{StaticResource ColoredBtnTemplate}" />
     </Style>
 
     <Style x:Key="PanelBtn" TargetType="Button">
@@ -174,6 +202,7 @@
         <Setter Property="Padding"         Value="10,5" />
         <Setter Property="FontSize"        Value="12" />
         <Setter Property="Cursor"          Value="Hand" />
+        <Setter Property="Template"        Value="{StaticResource ColoredBtnTemplate}" />
     </Style>
 
     <Style x:Key="StopBtn" TargetType="Button">
@@ -184,6 +213,7 @@
         <Setter Property="FontSize"        Value="14" />
         <Setter Property="FontWeight"      Value="Bold" />
         <Setter Property="Cursor"          Value="Hand" />
+        <Setter Property="Template"        Value="{StaticResource ColoredBtnTemplate}" />
     </Style>
 
     <!-- ════════════════════════════════════════ -->

@@ -18,12 +18,16 @@ static class AppBootstrap
         host.Register(new ServiceUri<OllamaApi>(serviceConfig.Ollama.BaseUrl));
         host.Register(new ServiceUri<StableDiffusionApi>(serviceConfig.StableDiffusion.BaseUrl));
         host.Register(new ServiceUri<MusicGenApi>(serviceConfig.MusicGen.BaseUrl));
+        host.Register(new ServiceUri<CivitAiApi>("https://civitai.com"));
 
         // ── Service clients ────────────────────────────────────
         host.RegisterFactory(() => new OllamaClient(host.Require<ServiceUri<OllamaApi>>()));
         host.RegisterFactory(() => new MusicGenClient(host.Require<ServiceUri<MusicGenApi>>()));
+        host.RegisterFactory(() => new CivitAiClient(host.Require<ServiceUri<CivitAiApi>>()));
         host.RegisterFactory(() => new GenerationService(host.Require<ServiceUri<StableDiffusionApi>>()));
-        host.RegisterFactory(() => new LoraService(host.Require<GenerationService>().Generator));
+        host.RegisterFactory(() => new LoraService(
+            host.Require<GenerationService>().Generator,
+            host.Require<CivitAiClient>()));
 
         // ── Local service manager (probes via the service clients) ─
         host.RegisterFactory(() => new LocalServiceManager(
@@ -36,6 +40,9 @@ static class AppBootstrap
         host.RegisterType<LogViewModel>();
         host.RegisterType<GenerationSettingsViewModel>();
         host.RegisterFactory(() => new LoraViewModel(
+            host.Require<LoraService>(),
+            host.Require<LogViewModel>()));
+        host.RegisterFactory(() => new DetailLoraViewModel(
             host.Require<LoraService>(),
             host.Require<LogViewModel>()));
         host.RegisterFactory(() => new DetailViewModel(host.Require<LogViewModel>()));
@@ -61,6 +68,7 @@ static class AppBootstrap
             host.Require<LogViewModel>(),
             host.Require<GenerationSettingsViewModel>(),
             host.Require<LoraViewModel>(),
+            host.Require<DetailLoraViewModel>(),
             host.Require<DetailViewModel>(),
             host.Require<GalleryViewModel>(),
             host.Require<StatusViewModel>(),

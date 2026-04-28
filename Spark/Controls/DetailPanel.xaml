@@ -31,9 +31,20 @@
                 </StackPanel>
                 <TextBlock Text="★≤2 auto-deletes  •  ★3+ is positive" Style="{StaticResource HintText}" Margin="0,1,0,0" />
 
+                <!-- ── REFINE ── -->
+                <Grid Margin="0,5,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Refine:" />
+                    <ComboBox  Grid.Column="1"
+                               ItemsSource="{Binding Settings.RefinePresets}"
+                               SelectedItem="{Binding Settings.RefinePreset}" />
+                </Grid>
+
                 <!-- ── ACTIONS ── -->
                 <WrapPanel Margin="0,5,0,0">
-                    <Button Content="💾 Save"    Command="{Binding Detail.SaveDetailCommand}"    Style="{StaticResource AccentBtn}" Margin="0,0,3,3" />
                     <Button Content="🗑 Delete"   Command="{Binding Detail.DeleteDetailCommand}"  Style="{StaticResource PanelBtn}" Margin="0,0,3,3" />
                     <Button Content="🔄 Regen"    Command="{Binding Detail.RegenDetailCommand}"   Style="{StaticResource PanelBtn}" Margin="0,0,3,3" />
                     <Button Content="🧬 Mutate"   Command="{Binding Detail.CreativeRegenCommand}" Style="{StaticResource PanelBtn}" Margin="0,0,0,3" />
@@ -63,11 +74,14 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <ComboBox ItemsSource="{Binding Lora.AvailableLoras}" SelectedItem="{Binding Lora.SelectedLora}" />
-                    <Button Grid.Column="1" Content="↻" Command="{Binding Lora.RefreshLorasCommand}"
-                            Style="{StaticResource PanelBtn}" FontSize="12" Padding="6,3" Margin="3,0,0,0" ToolTip="Refresh LoRA list" />
-                    <Button Grid.Column="2" Content="🌐" Command="{Binding Lora.BrowseLoraSiteCommand}"
-                            Style="{StaticResource PanelBtn}" FontSize="12" Padding="6,3" Margin="3,0,0,0" ToolTip="Browse CivitAI LoRAs" />
+                    <ComboBox ItemsSource="{Binding DetailLora.AvailableLoras}" SelectedItem="{Binding DetailLora.SelectedLora}"
+                              IsEnabled="{Binding Lora.IsLoaded}" />
+                    <Button Grid.Column="1" Content="↻" Command="{Binding DetailLora.RefreshLorasCommand}"
+                            Style="{StaticResource PanelBtn}" FontSize="17" Padding="6,3" Margin="3,0,0,0"
+                            ToolTip="Refresh LoRA list" IsEnabled="{Binding Lora.IsLoaded}" />
+                    <Button Grid.Column="2" Content="🌐" Command="{Binding DetailLora.BrowseLoraSiteCommand}"
+                            Style="{StaticResource PanelBtn}" FontSize="14" Padding="6,3" Margin="3,0,0,0"
+                            ToolTip="Browse CivitAI LoRAs" IsEnabled="{Binding Lora.IsLoaded}" />
                 </Grid>
                 <Grid Margin="0,3,0,0">
                     <Grid.ColumnDefinitions>
@@ -77,24 +91,30 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Weight:" />
                     <Slider Grid.Column="1" Minimum="0" Maximum="2"
-                            Value="{Binding Lora.LoraWeight}" LargeChange="0.1" SmallChange="0.05" />
-                    <TextBlock Grid.Column="2" Text="{Binding Lora.LoraWeight, StringFormat=F1}"
+                            Value="{Binding DetailLora.LoraWeight}" LargeChange="0.1" SmallChange="0.05" />
+                    <TextBlock Grid.Column="2" Text="{Binding DetailLora.LoraWeight, StringFormat=F1}"
                                HorizontalAlignment="Center" />
                 </Grid>
 
-                <!-- Trigger words (editable) -->
-                <Grid Margin="0,3,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBox Text="{Binding Lora.LoraTriggerWords, UpdateSourceTrigger=PropertyChanged}"
-                             FontSize="8" Foreground="{StaticResource GoldBrush}" TextWrapping="Wrap"
-                             ToolTip="Trigger words for this LoRA (editable, auto-saved)" />
-                    <Button Grid.Column="1" Content="➕" Command="{Binding Lora.InjectTriggerWordsCommand}"
-                            Style="{StaticResource PanelBtn}" FontSize="10" Padding="6,3" Margin="3,0,0,0"
-                            ToolTip="Inject trigger words into Prompt Augment" />
-                </Grid>
+                <!-- Trigger words (toggle per word) -->
+                <ItemsControl ItemsSource="{Binding DetailLora.TriggerWordItems}" Margin="0,3,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Content="{Binding Word}" IsChecked="{Binding IsEnabled}"
+                                      FontSize="8" Foreground="{StaticResource GoldBrush}"
+                                      Margin="0,0,6,2" ToolTip="Toggle this trigger word for injection" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="➕ Inject Selected" Command="{Binding DetailLora.InjectTriggerWordsCommand}"
+                        Style="{StaticResource PanelBtn}" FontSize="9" Padding="6,3" Margin="0,2,0,0"
+                        Visibility="{Binding DetailLora.HasLoraTriggerWords, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Inject enabled trigger words into Prompt Augment" />
 
                 <!-- ── DOWNLOAD LORA ── -->
                 <TextBlock Text="DOWNLOAD LORA" Foreground="{StaticResource SecondAccent}"
@@ -104,8 +124,8 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBox Text="{Binding Lora.LoraUrl, UpdateSourceTrigger=PropertyChanged}" FontSize="9" />
-                    <Button Grid.Column="1" Content="⬇" Command="{Binding Lora.DownloadLoraCommand}"
+                    <TextBox Text="{Binding DetailLora.LoraUrl, UpdateSourceTrigger=PropertyChanged}" FontSize="9" />
+                    <Button Grid.Column="1" Content="⬇" Command="{Binding DetailLora.DownloadLoraCommand}"
                             Style="{StaticResource PanelBtn}" FontSize="12" Padding="6,3" Margin="3,0,0,0" ToolTip="Download and install LoRA" />
                 </Grid>
 

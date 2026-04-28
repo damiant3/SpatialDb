@@ -7,3 +7,4 @@ namespace Common.Core.Net;
 public sealed class OllamaApi;
 public sealed class StableDiffusionApi;
 public sealed class MusicGenApi;
+public sealed class CivitAiApi;

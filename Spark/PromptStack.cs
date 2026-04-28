@@ -35,7 +35,7 @@ sealed class PromptStack : INotifyPropertyChanged
     }
 
     public ImageRecord? TopCard => Cards.Count > 0 && m_topIndex < Cards.Count ? Cards[m_topIndex] : null;
-    public string TopImage => TopCard?.FilePath ?? "";
+    public string? TopImage => TopCard?.FilePath is { Length: > 0 } path ? path : null;
     public string DisplayName => $"{PromptNumber:D2} — {Title}";
     public string StackLabel => Cards.Count > 1 ? $"{m_topIndex + 1}/{Cards.Count}" : Cards.Count == 1 ? "1" : "—";
     public string TopRating => TopCard?.RatingStars ?? "";

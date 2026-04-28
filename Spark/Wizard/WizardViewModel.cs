@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 using System.Windows.Input;
 using Common.Wpf.Input;
 using Spark.Services;
-///////////////////////////////////////////////
+///////////////////////
 namespace Spark.Wizard;
 
 /// <summary>
@@ -181,7 +181,12 @@ sealed class WizardViewModel : INotifyPropertyChanged
     void GoNext()
     {
         if (m_currentStep < TotalSteps - 1)
+        {
             CurrentStep++;
+            // Auto-generate prompts when entering step 3 if story exists and no prompts yet
+            if (m_currentStep == 3 && m_generatedPrompts.Length == 0 && m_storySynopsis.Length > 0)
+                GeneratePrompts();
+        }
         else
             CreateProject();
     }

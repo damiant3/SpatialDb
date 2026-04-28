@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Common.Core.Net;
-///////////////////////////////////////////////
+////////////////
 namespace Spark;
 
 sealed record ImageGeneratorSettings

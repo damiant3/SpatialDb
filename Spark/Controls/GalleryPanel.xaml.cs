@@ -7,6 +7,7 @@ namespace Spark.Controls;
 partial class GalleryPanel : UserControl
 {
     Point? m_dragStart;
+    bool m_isDoubleClick;
     const double SwipeThreshold = 40;
 
     public GalleryPanel() => InitializeComponent();
@@ -18,6 +19,8 @@ partial class GalleryPanel : UserControl
         if (sender is not FrameworkElement card) return;
         if (card.DataContext is PromptStack stack)
             stack.SelectCommand.Execute(null);
+
+        m_isDoubleClick = e.ClickCount >= 2;
         m_dragStart = e.GetPosition(card);
         card.CaptureMouse();
     }
@@ -29,26 +32,20 @@ partial class GalleryPanel : UserControl
         if (sender is not FrameworkElement card) { m_dragStart = null; return; }
         card.ReleaseMouseCapture();
 
-        if (m_dragStart is not null && card.DataContext is PromptStack stack && stack.HasMultiple)
+        if (m_dragStart is not null)
         {
             Point end = e.GetPosition(card);
             double dx = end.X - m_dragStart.Value.X;
-            if (dx > SwipeThreshold)
-                stack.CycleForwardCommand.Execute(null);
-            else if (dx < -SwipeThreshold)
-                stack.CycleBackCommand.Execute(null);
 
-            if (Math.Abs(dx) < 5 && e.ClickCount == 2)
+            if (card.DataContext is PromptStack stack && stack.HasMultiple)
             {
-                if (DataContext is MainViewModel vm)
-                    vm.Detail.ShowLightboxCommand.Execute(null);
+                if (dx > SwipeThreshold)
+                    stack.CycleForwardCommand.Execute(null);
+                else if (dx < -SwipeThreshold)
+                    stack.CycleBackCommand.Execute(null);
             }
-        }
-        else if (m_dragStart is not null)
-        {
-            Point end = e.GetPosition(card);
-            double dx = end.X - m_dragStart.Value.X;
-            if (Math.Abs(dx) < 5 && e.ClickCount == 2)
+
+            if (Math.Abs(dx) < 5 && m_isDoubleClick)
             {
                 if (DataContext is MainViewModel vm)
                     vm.Detail.ShowLightboxCommand.Execute(null);
@@ -56,6 +53,7 @@ partial class GalleryPanel : UserControl
         }
 
         m_dragStart = null;
+        m_isDoubleClick = false;
     }
 
     // ── Context menu ────────────────────────────────────────────

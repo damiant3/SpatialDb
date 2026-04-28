@@ -23,7 +23,14 @@
                     <!-- ── GENERATION ── -->
                     <TextBlock Text="GENERATION" Style="{StaticResource SectionHeader}" Margin="0,0,0,4" />
 
-                    <!-- Width / Height -->
+                    <!-- Resolution -->
+                    <TextBlock Text="{Binding Settings.ModelHint}" Style="{StaticResource HintText}"
+                               FontSize="8" Margin="0,0,0,2" />
+                    <ComboBox ItemsSource="{Binding Settings.ResolutionChoices}"
+                              SelectedItem="{Binding Settings.SelectedResolution}"
+                              Margin="0,0,0,2" />
+
+                    <!-- Custom Width / Height (shown when Custom… or overriding) -->
                     <Grid Margin="0,2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="52" />
@@ -101,23 +108,9 @@
                                    Style="{StaticResource AccentValue}" />
                     </Grid>
 
-                    <!-- Refine -->
-                    <Grid Margin="0,5,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="52" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Refine:" />
-                        <ComboBox  Grid.Column="1"
-                                   ItemsSource="{Binding Settings.RefinePresets}"
-                                   SelectedItem="{Binding Settings.RefinePreset}" />
-                    </Grid>
-
                     <!-- Checkboxes -->
                     <CheckBox Content=" Use preference learning"
                               IsChecked="{Binding Settings.UsePreferences}" Margin="0,5,0,0" />
-                    <CheckBox Content=" Mutate mode (max variance)"
-                              IsChecked="{Binding Settings.CreativeMode}" Margin="0,3,0,0" />
                     <CheckBox Content=" Inject story context"
                               IsChecked="{Binding Settings.InjectStoryContext}" Margin="0,3,0,0" />
 
@@ -129,11 +122,14 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <ComboBox ItemsSource="{Binding Lora.AvailableLoras}" SelectedItem="{Binding Lora.SelectedLora}" />
+                        <ComboBox ItemsSource="{Binding Lora.AvailableLoras}" SelectedItem="{Binding Lora.SelectedLora}"
+                                  IsEnabled="{Binding Lora.IsLoaded}" />
                         <Button Grid.Column="1" Content="↻" Command="{Binding Lora.RefreshLorasCommand}"
-                                Style="{StaticResource PanelBtn}" FontSize="12" Padding="6,3" Margin="3,0,0,0" ToolTip="Refresh LoRA list" />
+                                Style="{StaticResource PanelBtn}" FontSize="17" Padding="6,3" Margin="3,0,0,0"
+                                ToolTip="Refresh LoRA list" IsEnabled="{Binding Lora.IsLoaded}" />
                         <Button Grid.Column="2" Content="🌐" Command="{Binding Lora.BrowseLoraSiteCommand}"
-                                Style="{StaticResource PanelBtn}" FontSize="12" Padding="6,3" Margin="3,0,0,0" ToolTip="Browse CivitAI LoRAs" />
+                                Style="{StaticResource PanelBtn}" FontSize="14" Padding="6,3" Margin="3,0,0,0"
+                                ToolTip="Browse CivitAI LoRAs" IsEnabled="{Binding Lora.IsLoaded}" />
                     </Grid>
                     <Grid Margin="0,3,0,0">
                         <Grid.ColumnDefinitions>
@@ -149,19 +145,25 @@
                     </Grid>
 
                     <!-- Trigger words -->
-                    <Grid Margin="0,3,0,0"
-                          Visibility="{Binding Lora.HasLoraTriggerWords, Converter={StaticResource BoolToVis}}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Lora.LoraTriggerWords}" FontSize="8"
-                                   Foreground="{StaticResource GoldBrush}" TextWrapping="Wrap"
-                                   TextTrimming="CharacterEllipsis" MaxHeight="28" />
-                        <Button Grid.Column="1" Content="➕" Command="{Binding Lora.InjectTriggerWordsCommand}"
-                                Style="{StaticResource PanelBtn}" FontSize="10" Padding="6,3" Margin="3,0,0,0"
-                                ToolTip="Inject trigger words into Prompt Augment" />
-                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Lora.TriggerWordItems}" Margin="0,3,0,0"
+                                  Visibility="{Binding Lora.HasLoraTriggerWords, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Word}" IsChecked="{Binding IsEnabled}"
+                                          FontSize="8" Foreground="{StaticResource GoldBrush}"
+                                          Margin="0,0,6,2" ToolTip="Toggle this trigger word for injection" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="➕ Inject Selected" Command="{Binding Lora.InjectTriggerWordsCommand}"
+                            Style="{StaticResource PanelBtn}" FontSize="9" Padding="6,3" Margin="0,2,0,0"
+                            Visibility="{Binding Lora.HasLoraTriggerWords, Converter={StaticResource BoolToVis}}"
+                            ToolTip="Inject enabled trigger words into Prompt Augment" />
 
                     <TextBlock Text="Per-prompt: add LORA: name:weight in ArtPrompts.txt" Style="{StaticResource HintText}" Margin="0,1,0,0" />
 
